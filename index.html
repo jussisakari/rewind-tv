@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Rewind TV</title>
+<style>
+@font-face{font-family:F1;src:url(fonts/bowlby-one-latin-400-normal.woff2)}
+@font-face{font-family:F2;src:url(fonts/permanent-marker-latin-400-normal.woff2)}
+@font-face{font-family:F3;src:url(fonts/special-elite-latin-400-normal.woff2)}
+@font-face{font-family:F4;src:url(fonts/rubik-mono-one-latin-400-normal.woff2)}
+@font-face{font-family:F5;src:url(fonts/alfa-slab-one-latin-400-normal.woff2)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000}
+body{font-family:Arial,Helvetica,sans-serif;color:#fff}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:#0a0a0a;--a:#ff3d00;--b:#e6ff00;--c:#7a00ff}
+#screen{position:absolute;left:0;top:0;width:1600px;height:900px;background:#000}
+#screen iframe{position:absolute;left:0;top:0;width:1600px;height:900px;border:0}
+.off{visibility:hidden}
+#wall{position:absolute;left:1600px;top:0;width:320px;height:1080px}
+#side{position:absolute;left:1600px;top:0;width:320px;height:900px;padding:40px 22px;overflow:hidden}
+.logo{position:relative;height:210px}
+.logo svg{position:absolute;left:0;top:0;width:270px}
+.logo span{position:absolute;left:18px;top:128px;font:400 43px/1 F2,cursive;color:#fff;background:#0a0a0a;padding:2px 14px 6px;transform:rotate(-7deg);white-space:nowrap}
+#list{margin-top:50px;list-style:none}
+#list li{font:400 31px/1 F3,monospace;color:#0a0a0a;background:#f4f1e6;padding:17px 14px 11px;margin-bottom:20px;cursor:pointer;width:250px}
+#list li:nth-child(odd){transform:rotate(-2.5deg)}
+#list li:nth-child(even){transform:rotate(2deg) translateX(14px)}
+#list li.on{font:400 27px/1 F4,Impact,sans-serif;background:#0a0a0a;color:var(--b);width:282px;padding:20px 12px}
+#clock{position:absolute;left:26px;bottom:20px;font:400 74px/1 F2,cursive;color:#0a0a0a;background:var(--b);padding:4px 16px 8px;transform:rotate(-4deg)}
+#strip{position:absolute;left:0;top:900px;width:1600px;height:180px;padding:0 60px;display:flex;align-items:center;justify-content:space-between;background:#0a0a0a}
+#credit{font-weight:700;font-size:36px;line-height:1.15;max-width:1020px}
+#credit b,#credit i,#credit small{display:block;font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#keys button{font:400 28px/1 F3,monospace;color:#0a0a0a;background:#f4f1e6;border:0;padding:20px 20px 13px;margin-left:12px;cursor:pointer}
+#keys button:nth-child(2){transform:rotate(3deg)}
+#keys button:nth-child(odd){transform:rotate(-2deg)}
+#keys button:hover{background:var(--b)}
+/* full-screen ident between videos (player is stopped and hidden) */
+#ident{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:#000;display:none}
+#ident.show{display:block}
+#fx{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#name{position:absolute;left:90px;top:0;width:1740px;height:900px;display:flex;flex-direction:column;justify-content:center;align-items:center}
+#name div{white-space:nowrap}
+#name span{display:inline-block;font-size:230px;line-height:1;padding:14px 20px;margin:0 -5px;text-transform:uppercase}
+#sub{position:absolute;left:90px;bottom:70px;font:400 48px/1 F3,monospace;color:#0a0a0a;background:#f4f1e6;padding:24px 28px 14px;transform:rotate(-1.5deg);max-width:1700px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="screen"><div id="player"></div></div>
+  <canvas id="wall" width="160" height="540"></canvas>
+  <aside id="side"><div class="logo"><svg viewBox="0 0 270 170"><path d="M128 6 122 160 4 84ZM264 12 256 166 134 82Z" fill="#0a0a0a"/><path d="M118 0 112 148 0 74ZM252 4 246 154 126 74Z" fill="var(--b)" stroke="#0a0a0a" stroke-width="7"/></svg><span>Rewind TV</span></div><ul id="list"></ul><div id="clock"></div></aside>
+  <footer id="strip">
+    <div id="credit"><b id="artist"></b><i id="song"></i><small id="album"></small></div>
+    <div id="keys"><button data-k="prev">Back</button><button data-k="pause">Pause</button><button data-k="next">Next</button></div>
+  </footer>
+  <div id="ident"><canvas id="fx" width="640" height="360"></canvas><div id="name"></div><div id="sub">Press OK to start</div></div>
+</div>
+<script>
+/* ===== EDIT HERE =====
+   Video line: 'YouTube ID | Artist | Song | Album or empty | Year'
+   The ID is the part after v= in a YouTube link.
+   A channel can also have  playlist:'PL...'  to use a public YouTube playlist. */
+var EIGHTIES = `
+djV11Xbc914|a-ha|Take On Me|Hunting High and Low|1985
+9jK-NcRmVcw|Europe|The Final Countdown|The Final Countdown|1986
+dQw4w9WgXcQ|Rick Astley|Never Gonna Give You Up|Whenever You Need Somebody|1987
+1w7OgIMMRc4|Guns N' Roses|Sweet Child O' Mine|Appetite for Destruction|1987
+lDK9QqIzhwk|Bon Jovi|Livin' on a Prayer|Slippery When Wet|1986
+Zi_XLOBDo_Y|Michael Jackson|Billie Jean|Thriller|1982
+oRdxUFDoQe0|Michael Jackson|Beat It|Thriller|1982
+FTQbiNvZqaY|Toto|Africa|Toto IV|1982
+PIb6AZdTr-A|Cyndi Lauper|Girls Just Want to Have Fun|She's So Unusual|1983
+qeMFqkcPYcg|Eurythmics|Sweet Dreams (Are Made of This)|Sweet Dreams (Are Made of This)|1983
+OMOGaugKpzs|The Police|Every Breath You Take|Synchronicity|1983
+pIgZ7gMze7A|Wham!|Wake Me Up Before You Go-Go|Make It Big|1984`;
+var NINETIES = `
+hTWKbfoikeg|Nirvana|Smells Like Teen Spirit|Nevermind|1991
+eBG7P-K-r1Y|Foo Fighters|Everlong|The Colour and the Shape|1997
+8SbUC-UaAxE|Guns N' Roses|November Rain|Use Your Illusion I|1991
+6Ejga4kJUts|The Cranberries|Zombie|No Need to Argue|1994
+gJLIiF15wjQ|Spice Girls|Wannabe|Spice|1996
+xwtdhWltSIg|R.E.M.|Losing My Religion|Out of Time|1991
+4fndeDfaWCg|Backstreet Boys|I Want It That Way|Millennium|1999
+NUTGr5t3MoY|Green Day|Basket Case|Dookie|1994
+CD-E-LDc384|Metallica|Enter Sandman|Metallica|1991
+YlUKcNNmywk|Red Hot Chili Peppers|Californication|Californication|1999
+GLvohMXgcBo|Red Hot Chili Peppers|Under the Bridge|Blood Sugar Sex Magik|1991
+v2AC41dglnM|AC/DC|Thunderstruck|The Razors Edge|1990
+wmin5WkOuPw|The Prodigy|Firestarter|The Fat of the Land|1997
+bx1Bh8ZvH84|Oasis|Wonderwall|(What's the Story) Morning Glory?|1995
+C-u5WLJ9Yk4|Britney Spears|...Baby One More Time|...Baby One More Time|1999
+8WEtxJ4-sh4|TLC|Waterfalls|CrazySexyCool|1994
+ZyhrYis509A|Aqua|Barbie Girl|Aquarium|1997
+SSbBvKaM6sk|Blur|Song 2|Blur|1997
+bWXazVhlyxQ|Rage Against the Machine|Killing in the Name|Rage Against the Machine|1992
+Jne9t8sHpUc|Alanis Morissette|Ironic|Jagged Little Pill|1995
+TR3Vdo5etCQ|No Doubt|Don't Speak|Tragic Kingdom|1995
+HEXWRTEbj1I|Haddaway|What Is Love|The Album|1993
+d73tiBBzvFM|Ace of Base|All That She Wants|Happy Nation|1992
+y6120QOlsfU|Darude|Sandstorm||1999
+ymNFyxvIdaM|Bomfunk MC's|Freestyler|In Stereo|1999
+nZXRV4MezEw|Cher|Believe|Believe|1998
+XFkzRNyygfk|Radiohead|Creep|Pablo Honey|1993
+K0HSD_i2DvA|Daft Punk|Around the World|Homework|1997
+4JkIs37a2JE|Jamiroquai|Virtual Insanity|Travelling Without Moving|1996
+kemivUKb4f4|Weezer|Buddy Holly|Weezer|1994
+3mbBbFH9fAg|Soundgarden|Black Hole Sun|Superunknown|1994`;
+var RAPS = `
+PBwAxmrE194|Wu-Tang Clan|C.R.E.A.M.|Enter the Wu-Tang (36 Chambers)|1993
+_JZom_gVfuw|The Notorious B.I.G.|Juicy|Ready to Die|1994
+glEiPXAYE-U|The Notorious B.I.G.|Hypnotize|Life After Death|1997
+RijB8wnJCN0|Cypress Hill|Insane in the Brain|Black Sunday|1993
+fPO76Jlnz6c|Coolio feat. L.V.|Gangsta's Paradise|Gangsta's Paradise|1995
+_CL6n0FJZpk|Dr. Dre feat. Snoop Dogg|Still D.R.E.|2001|1999
+otCpCn0l4Wo|MC Hammer|U Can't Touch This|Please Hammer Don't Hurt 'Em|1990
+l-O5IHVhWj0|Run-DMC|It's Tricky|Raising Hell|1986
+mmo3HFa2vjg|Public Enemy|Fight the Power|Fear of a Black Planet|1990
+4vaN01VLYSQ|Salt-N-Pepa|Shoop|Very Necessary|1993
+O3pyCGnZzYA|A Tribe Called Quest|Can I Kick It?|People's Instinctive Travels...|1990
+Q6TLWqn82J4|A Tribe Called Quest|Scenario|The Low End Theory|1991
+P8-9mY-JACM|De La Soul|Me Myself and I|3 Feet High and Rising|1989
+qORYO0atB6g|Beastie Boys|Intergalactic|Hello Nasty|1998
+z5rRZdiu1UE|Beastie Boys|Sabotage|Ill Communication|1994
+vimZj8HW0Kg|LL Cool J|Mama Said Knock You Out|Mama Said Knock You Out|1990
+yoYZf-lBF_U|Mobb Deep|Shook Ones, Pt. II|The Infamous|1995
+aIXyKmElvv8|Fugees|Ready or Not|The Score|1996
+1plPyJdXKIY|Warren G feat. Nate Dogg|Regulate|Regulate... G Funk Era|1994
+PBsjggc5jHM|Digital Underground|The Humpty Dance|Sex Packets|1990
+wqVsfGQ_1SU|The Pharcyde|Drop|Labcabincalifornia|1995`;
+var CHANNELS = [
+  {name:'All Mixed',  videos:EIGHTIES+NINETIES+RAPS, colors:['#ff3d00','#e6ff00','#7a00ff']},
+  {name:'Yo! Raps',   videos:RAPS,     colors:['#e01b1b','#ffd800','#0a8f3c']},
+  {name:'90s Hits',   videos:NINETIES, colors:['#ff2fa0','#b6ff00','#0047ff']},
+  {name:'80s Hits',   videos:EIGHTIES, colors:['#00b8c4','#ff4fc3','#ffe600']}
+];
+var IDENT_SECONDS = 4;
+/* ===== END OF EDIT AREA ===== */
+
+var $ = function(id){return document.getElementById(id)};
+/* ---------- 90s ident graphics: hand-made, jittery, 10 frames a second ---------- */
+var fx=$('fx'),g=fx.getContext('2d'),fxTimer=0,scene=-1,frame=0;
+function R(a,b){return a+Math.random()*(b-a)}
+function noise(c,w,h,alpha){var im=c.createImageData(w,h),d=im.data;for(var i=0;i<d.length;i+=4){var v=Math.random()*255;d[i]=d[i+1]=d[i+2]=v;d[i+3]=alpha}return im}
+function squiggle(c,x,y,n,col,w){c.strokeStyle=col;c.lineWidth=w;c.lineJoin=c.lineCap='round';c.beginPath();c.moveTo(x,y);for(var i=1;i<n;i++)c.lineTo(x+i*w*1.8+R(-2,2),y+(i%2?-1:1)*w*1.7+R(-2,2));c.stroke()}
+function scribble(c,x,y,r,col,w){c.strokeStyle=col;c.lineWidth=w;c.beginPath();for(var i=0;i<46;i++){var a=i*.62,k=r*(.55+.45*Math.random());c.lineTo(x+Math.cos(a)*k*1.5,y+Math.sin(a)*k)}c.stroke()}
+function speckle(c,w,h,n){c.fillStyle='#0a0a0a';for(var i=0;i<n;i++){var s=R(.5,2.6);c.fillRect(R(0,w),R(0,h),s,s)}}
+var SCENES=[
+  function(C){ /* detuned TV */
+    g.putImageData(noise(g,640,360,255),0,0);
+    var y=(frame*37)%420-60;g.globalCompositeOperation='multiply';
+    [C[0],C[1],C[2]].forEach(function(k,i){g.fillStyle=k;g.fillRect(0,i*120+R(-8,8),640,122)});
+    g.globalCompositeOperation='source-over';g.fillStyle='rgba(0,0,0,.75)';g.fillRect(0,y,640,46);
+    g.drawImage(fx,0,200,640,30,R(-40,40),200,640,30)},
+  function(C){ /* marker doodles */
+    g.fillStyle=C[1];g.fillRect(0,0,640,360);
+    [[90,70,50],[540,80,60],[110,300,55],[520,290,64],[320,180,120]].forEach(function(p,i){scribble(g,p[0],p[1],p[2],i%2?C[0]:C[2],9)});
+    for(var i=0;i<9;i++)squiggle(g,(i*151)%600,(i*83)%350+10,8,'#0a0a0a',5);
+    speckle(g,640,360,160)},
+  function(C){ /* photocopied rays */
+    g.fillStyle='#f4f1e6';g.fillRect(0,0,640,360);g.fillStyle=C[0];
+    var o=frame*.05;for(var i=0;i<14;i++){var a=o+i*Math.PI/7;g.beginPath();g.moveTo(320,180);g.lineTo(320+Math.cos(a)*500,180+Math.sin(a)*500);g.lineTo(320+Math.cos(a+.2)*500,180+Math.sin(a+.2)*500);g.fill()}
+    scribble(g,320,180,130,C[2],14);speckle(g,640,360,900)},
+  function(C){ /* warped checkerboard */
+    for(var y=0;y<9;y++)for(var x=-1;x<17;x++){g.fillStyle=(x+y+(frame>>1))%2?'#0a0a0a':C[y%3];g.fillRect(x*40+Math.sin(y*.9+frame*.5)*22,y*40,42,42)}
+    speckle(g,640,360,200)}
+];
+var LOOK=[['F1','#0a0a0a','#f4f1e6'],['F3','#f4f1e6','#0a0a0a'],['F2','#0a0a0a','var(--b)'],['F4','#f4f1e6','var(--a)'],['F5','#0a0a0a','#ffffff'],['F1','var(--b)','#0a0a0a'],['F5','#ffffff','var(--c)']];
+function ransom(text){
+  var box=$('name'),longest=0,words=text.split(' '),k=Math.floor(Math.random()*7);box.innerHTML='';
+  words.forEach(function(w){longest=Math.max(longest,w.length);var line=document.createElement('div');
+    w.split('').forEach(function(ch){var L=LOOK[k++%LOOK.length],e=document.createElement('span');e.textContent=ch;e.style.fontFamily=L[0]+',Impact,sans-serif';e.style.color=L[1];e.style.background=L[2];line.appendChild(e)});
+    box.appendChild(line)});
+  var size=Math.min(300,1500/longest,680/words.length);
+  Array.prototype.forEach.call(box.querySelectorAll('span'),function(e){e.style.fontSize=size+'px'});
+}
+function shake(){Array.prototype.forEach.call(document.querySelectorAll('#name span'),function(e){e.style.transform='rotate('+R(-6,6)+'deg) translateY('+R(-12,12)+'px)'})}
+function tick(){frame++;SCENES[scene](CHANNELS[chan].colors);if(frame%3===1)shake()}
+function fxOn(){clearInterval(fxTimer);var n;do{n=Math.floor(Math.random()*SCENES.length)}while(n===scene);scene=n;frame=0;tick();
+  if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches))fxTimer=setInterval(tick,100)}
+function fxOff(){clearInterval(fxTimer)}
+function wall(){var c=$('wall').getContext('2d'),C=CHANNELS[chan].colors;c.fillStyle=C[0];c.fillRect(0,0,160,540);
+  for(var i=0;i<12;i++)squiggle(c,(i*67)%150-20,20+i*46,7,i%2?C[2]:'#0a0a0a',4);
+  scribble(c,80,500,40,C[1],5);speckle(c,160,540,260)}
+
+var stage=$('stage'), player=null, ready=false, started=false, chan=0, queue=[], pos=-1,
+    fails=0, identTimer=0, waitTimer=0, loadingList=false, onIdent=false, live=false;
+try{ chan = Math.min(CHANNELS.length-1, Math.max(0, parseInt(localStorage.getItem('rewind-ch'),10)||0)); }catch(e){}
+
+CHANNELS.forEach(function(c){
+  c.items = (c.videos||'').trim().split('\n').filter(Boolean).map(function(l){
+    var p=l.split('|').map(function(s){return s.trim()});
+    return {id:p[0],artist:p[1]||'',song:p[2]||'',album:p[3]||'',year:p[4]||''};
+  });
+});
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function fit(){var s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform='translate('+(innerWidth-1920*s)/2+'px,'+(innerHeight-1080*s)/2+'px) scale('+s+')'}
+function clock(){var d=new Date();$('clock').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function credit(a,s,b){$('artist').textContent=a||'';$('song').textContent=s||'';$('album').textContent=b||''}
+function paint(){
+  var c=CHANNELS[chan].colors;
+  ['--a','--b','--c'].forEach(function(k,i){stage.style.setProperty(k,c[i])});
+  wall();$('list').innerHTML='';
+  CHANNELS.forEach(function(ch,i){var li=document.createElement('li');li.textContent=ch.name;if(i===chan)li.className='on';li.onclick=function(){tune(i)};$('list').appendChild(li)});
+}
+function ident(title,sub){
+  onIdent=true;live=false;
+  $('screen').className='off';
+  ransom(title);fxOn();$('sub').textContent=sub;
+  $('ident').className='show';
+}
+function hideIdent(){onIdent=false;fxOff();$('ident').className='';$('screen').className=''}
+function message(title,sub){clearTimeout(identTimer);ident(title,sub)}
+
+function tune(i){
+  chan=(i+CHANNELS.length)%CHANNELS.length;
+  try{localStorage.setItem('rewind-ch',chan)}catch(e){}
+  paint();
+  if(!started) return;
+  fails=0;pos=-1;loadingList=false;
+  var c=CHANNELS[chan];
+  if(c.playlist && !c.loaded){
+    message(c.name,'Loading playlist');
+    player.stopVideo();loadingList=true;
+    player.cuePlaylist({listType:'playlist',list:c.playlist});
+    return;
+  }
+  queue=shuffle(c.items);
+  go(1);
+}
+function go(step){
+  if(!started) return;
+  if(!queue.length){message(CHANNELS[chan].name,'This channel has no videos yet');return}
+  clearTimeout(identTimer);clearTimeout(waitTimer);
+  if(pos+step>=queue.length){var last=queue[pos];queue=shuffle(CHANNELS[chan].items);if(queue.length>1&&queue[0]===last)queue.push(queue.shift());pos=0}
+  else pos=Math.max(0,pos+step);
+  var v=queue[pos];
+  player.stopVideo();
+  credit('','','');
+  ident(CHANNELS[chan].name, v.artist?'Next: '+v.artist:'Coming up');
+  identTimer=setTimeout(function(){
+    hideIdent();live=true;
+    credit(v.artist, v.song?'\u201C'+v.song+'\u201D':'', [v.album,v.year].filter(Boolean).join(', '));
+    player.loadVideoById(v.id);
+    waitTimer=setTimeout(function(){if(live&&player.getPlayerState()!==1)$('album').textContent='If nothing plays, press OK or Next'},12000);
+  },IDENT_SECONDS*1000);
+}
+function pause(){
+  if(!started){start();return}
+  if(onIdent||!live) return;
+  if(player.getPlayerState()===1) player.pauseVideo(); else player.playVideo();
+}
+function start(){
+  if(started) return;
+  if(!ready){$('sub').textContent='Connecting to YouTube, try again in a moment';return}
+  started=true;tune(chan);
+}
+function onState(e){
+  if(loadingList && e.data===5){
+    var ids=player.getPlaylist()||[], c=CHANNELS[chan];
+    loadingList=false;c.loaded=true;
+    var have={};c.items.forEach(function(v){have[v.id]=1});
+    ids.forEach(function(id){if(!have[id])c.items.push({id:id,artist:'',song:'',album:'',year:''})});
+    queue=shuffle(c.items);pos=-1;go(1);return;
+  }
+  if(!live) return;
+  $('keys').children[1].textContent=e.data===2?'Play':'Pause';
+  if(e.data===1){
+    fails=0;clearTimeout(waitTimer);
+    var v=queue[pos];
+    if(!v.artist){var d=player.getVideoData();credit(d.author,d.title,'')}
+    else credit(v.artist,'\u201C'+v.song+'\u201D',[v.album,v.year].filter(Boolean).join(', '));
+  }
+  if(e.data===0) go(1);
+}
+function onError(e){
+  if(loadingList){loadingList=false;CHANNELS[chan].loaded=true;queue=shuffle(CHANNELS[chan].items);pos=-1;go(1);return}
+  if(!live) return;
+  if(e.data===153){message('No signal','YouTube needs this page opened from a web address (error 153)');return}
+  if(++fails>=Math.min(8,queue.length)){message('No signal','YouTube refused several videos in a row (error '+e.data+'). Press OK to retry');fails=0;started=false;return}
+  go(1);
+}
+window.onYouTubeIframeAPIReady=function(){
+  player=new YT.Player('player',{width:1600,height:900,
+    playerVars:{autoplay:0,controls:0,disablekb:1,playsinline:1,rel:0,iv_load_policy:3,origin:location.origin},
+    events:{onReady:function(){ready=true;if(!started)$('sub').textContent='Press OK to start'},onStateChange:onState,onError:onError}});
+};
+function act(k){
+  if(k==='pause') pause();
+  else if(!started) start();
+  else if(k==='next') go(1);
+  else if(k==='prev') go(-1);
+}
+document.addEventListener('keydown',function(e){
+  var k=e.keyCode, hit=true;
+  if(k===13||k===32||k===10252||k===415||k===19) pause();
+  else if(k===39||k===417) act('next');
+  else if(k===37||k===412) act('prev');
+  else if(k===38||k===427) tune(chan+1);
+  else if(k===40||k===428) tune(chan-1);
+  else if(k===10009){ if(window.tizen&&tizen.application) tizen.application.getCurrentApplication().exit(); else history.back(); }
+  else hit=false;
+  if(hit) e.preventDefault();
+});
+Array.prototype.forEach.call(document.querySelectorAll('#keys button'),function(b){
+  b.tabIndex=-1;b.onmousedown=function(e){e.preventDefault()};b.onclick=function(){act(b.getAttribute('data-k'))};
+});
+$('ident').onclick=function(){if(!started)start()};
+/* If the video takes keyboard focus, hand it back so the remote keeps working */
+window.addEventListener('blur',function(){setTimeout(function(){if(document.activeElement&&document.activeElement.tagName==='IFRAME'){document.activeElement.blur();window.focus()}},800)});
+window.addEventListener('resize',fit);
+fit();clock();setInterval(clock,5000);paint();ident('Rewind TV','Connecting to YouTube');
+if(location.protocol==='file:') $('sub').textContent='Upload this page to a web address first';
+var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';
+s.onerror=function(){$('sub').textContent='Could not reach YouTube. Check the connection'};document.head.appendChild(s);
+</script>
+</body>
+</html>
