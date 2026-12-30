@@ -14,7 +14,22 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;overflow:hidden;background:#000}
 body{font-family:Arial,Helvetica,sans-serif;color:#fff}
-#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:#0a0a0a;--a:#ff3d00;--b:#e6ff00;--c:#7a00ff}
+/* early-2000s silver CRT set: the cabinet surrounds the picture and never covers the player */
+#tv{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;border-radius:44px 44px 60px 60px;background:linear-gradient(180deg,#f3f5f7 0,#d3d7dc 5%,#bcc1c8 50%,#a5abb3 88%,#7b818a 100%);box-shadow:inset 0 5px 4px #fff,inset 0 -10px 16px rgba(0,0,0,.4),inset 7px 0 9px rgba(255,255,255,.55),inset -7px 0 9px rgba(0,0,0,.28)}
+#bezel{position:absolute;left:147px;top:26px;width:1626px;height:938px;border-radius:40px;background:linear-gradient(180deg,#0c0d0f,#1b1d20 50%,#33363b);box-shadow:0 0 0 3px #8b9199,0 0 0 7px #e9ecef,0 5px 12px 6px rgba(0,0,0,.35)}
+.speaker{position:absolute;top:70px;width:92px;height:850px;border-radius:46px;background:radial-gradient(circle,#24272b 0,#24272b 3px,transparent 4px) 0 0/12px 12px,linear-gradient(90deg,#989ea6,#c3c8ce);box-shadow:inset 0 4px 9px rgba(0,0,0,.45),0 2px 1px rgba(255,255,255,.85)}
+#spkL{left:25px}
+#spkR{right:25px}
+#front{position:absolute;left:0;top:976px;width:1920px;height:104px;color:#3b4047}
+#badge{position:absolute;left:660px;top:22px;width:600px;text-align:center;font:italic 700 42px/1 Arial,Helvetica,sans-serif;letter-spacing:9px;color:#555b64;text-shadow:0 2px 0 #fff}
+#flat{position:absolute;left:170px;top:30px;font:700 22px/1 Arial,Helvetica,sans-serif;letter-spacing:2px;text-shadow:0 1px 0 #fff}
+#flat small{display:block;margin-top:7px;font-size:16px;font-weight:400;letter-spacing:1px}
+#chan{position:absolute;right:270px;top:22px}
+#chan button{width:92px;height:42px;margin-left:10px;border:0;border-radius:21px;font:700 18px/42px Arial,Helvetica,sans-serif;color:#3b4047;cursor:pointer;background:linear-gradient(180deg,#fbfcfd,#aeb4bc);box-shadow:0 0 0 2px #7f858d,0 4px 5px rgba(0,0,0,.35)}
+#chan button:active{background:linear-gradient(180deg,#a5abb3,#dfe3e7)}
+#led{position:absolute;right:176px;top:36px;width:15px;height:15px;border-radius:50%;background:#ff2a1a;box-shadow:0 0 13px #ff2a1a,0 0 0 3px #70767e}
+#led.on{background:#3dff5a;box-shadow:0 0 13px #3dff5a,0 0 0 3px #70767e}
+#stage{position:absolute;left:173px;top:52px;width:1920px;height:1080px;transform:scale(.82);transform-origin:0 0;overflow:hidden;background:#0a0a0a;--a:#ff3d00;--b:#e6ff00;--c:#7a00ff}
 #screen{position:absolute;left:0;top:0;width:1600px;height:900px;background:#000}
 #screen iframe{position:absolute;left:0;top:0;width:1600px;height:900px;border:0}
 .off{visibility:hidden}
@@ -47,6 +62,10 @@ body{font-family:Arial,Helvetica,sans-serif;color:#fff}
 </style>
 </head>
 <body>
+<div id="tv">
+<div class="speaker" id="spkL"></div><div class="speaker" id="spkR"></div>
+<div id="bezel"></div>
+<div id="front"><div id="flat">FLAT SCREEN<small>Stereo 100 Hz</small></div><div id="badge">REWIND</div><div id="chan"><button data-ch="-1">CH &minus;</button><button data-ch="1">CH +</button></div><div id="led"></div></div>
 <div id="stage">
   <div id="screen"><div id="player"></div></div>
   <canvas id="wall" width="160" height="540"></canvas>
@@ -56,6 +75,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:#fff}
     <div id="keys"><button data-k="prev">Back</button><button data-k="pause">Pause</button><button data-k="next">Next</button></div>
   </footer>
   <div id="ident"><canvas id="fx" width="640" height="360"></canvas><div id="name"></div><div id="sub">Press OK to start</div></div>
+</div>
 </div>
 <script>
 /* ===== EDIT HERE =====
@@ -195,7 +215,7 @@ CHANNELS.forEach(function(c){
   });
 });
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
-function fit(){var s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform='translate('+(innerWidth-1920*s)/2+'px,'+(innerHeight-1080*s)/2+'px) scale('+s+')'}
+function fit(){var s=Math.min(innerWidth/1920,innerHeight/1080);$('tv').style.transform='translate('+(innerWidth-1920*s)/2+'px,'+(innerHeight-1080*s)/2+'px) scale('+s+')'}
 function clock(){var d=new Date();$('clock').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
 function credit(a,s,b){$('artist').textContent=a||'';$('song').textContent=s||'';$('album').textContent=b||''}
 function paint(){
@@ -254,7 +274,7 @@ function pause(){
 function start(){
   if(started) return;
   if(!ready){$('sub').textContent='Connecting to YouTube, try again in a moment';return}
-  started=true;tune(chan);
+  started=true;$('led').className='on';tune(chan);
 }
 function onState(e){
   if(loadingList && e.data===5){
@@ -278,7 +298,7 @@ function onError(e){
   if(loadingList){loadingList=false;CHANNELS[chan].loaded=true;queue=shuffle(CHANNELS[chan].items);pos=-1;go(1);return}
   if(!live) return;
   if(e.data===153){message('No signal','YouTube needs this page opened from a web address (error 153)');return}
-  if(++fails>=Math.min(8,queue.length)){message('No signal','YouTube refused several videos in a row (error '+e.data+'). Press OK to retry');fails=0;started=false;return}
+  if(++fails>=Math.min(8,queue.length)){message('No signal','YouTube refused several videos in a row (error '+e.data+'). Press OK to retry');fails=0;started=false;$('led').className='';return}
   go(1);
 }
 window.onYouTubeIframeAPIReady=function(){
@@ -305,6 +325,9 @@ document.addEventListener('keydown',function(e){
 });
 Array.prototype.forEach.call(document.querySelectorAll('#keys button'),function(b){
   b.tabIndex=-1;b.onmousedown=function(e){e.preventDefault()};b.onclick=function(){act(b.getAttribute('data-k'))};
+});
+Array.prototype.forEach.call(document.querySelectorAll('#chan button'),function(b){
+  b.tabIndex=-1;b.onmousedown=function(e){e.preventDefault()};b.onclick=function(){tune(chan+Number(b.getAttribute('data-ch')))};
 });
 $('ident').onclick=function(){if(!started)start()};
 /* If the video takes keyboard focus, hand it back so the remote keeps working */
