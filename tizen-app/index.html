@@ -1,12 +1,5 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Rewind TV</title>
-<style>body{background:#ffd21f;color:#17122b;font:800 60px Arial,sans-serif;padding:120px}</style></head>
+<link rel="stylesheet" href="main.css"></head>
 <body>Rewind TV is starting
-<script>
-/* Address of the hosted page. YouTube needs a real web address, so the app opens it from there. */
-var URL_ = 'https://rewind-tv-jussi.netlify.app/';
-['MediaPlayPause','MediaPlay','MediaPause','MediaFastForward','MediaRewind','ChannelUp','ChannelDown'].forEach(function(k){
-  try{ tizen.tvinputdevice.registerKey(k); }catch(e){}
-});
-location.replace(URL_);
-</script></body></html>
+<script src="main.js"></script></body></html>

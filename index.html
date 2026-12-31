@@ -81,7 +81,8 @@ body{font-family:Arial,Helvetica,sans-serif;color:#fff}
 /* ===== EDIT HERE =====
    Video line: 'YouTube ID | Artist | Song | Album or empty | Year'
    The ID is the part after v= in a YouTube link.
-   A channel can also have  playlist:'PL...'  to use a public YouTube playlist. */
+   A channel can also have  playlist:'PL...'  to use a public YouTube playlist (first 200 videos).
+   Its own video list is then only the backup if the playlist does not load. */
 var EIGHTIES = `
 djV11Xbc914|a-ha|Take On Me|Hunting High and Low|1985
 9jK-NcRmVcw|Europe|The Final Countdown|The Final Countdown|1986
@@ -149,11 +150,29 @@ aIXyKmElvv8|Fugees|Ready or Not|The Score|1996
 1plPyJdXKIY|Warren G feat. Nate Dogg|Regulate|Regulate... G Funk Era|1994
 PBsjggc5jHM|Digital Underground|The Humpty Dance|Sex Packets|1990
 wqVsfGQ_1SU|The Pharcyde|Drop|Labcabincalifornia|1995`;
+var ELLA = `
+366CV87TguE|Bebe Rexha & Faithless|New Religion|New Religion|
+tD4HCZe-tew|Zara Larsson|Lush Life|So Good|2015
+pUjWzQ671MQ|Kyle Alessandro|Lighter|Lighter|2025
+FyUwtWO4Kfc|L.O.L. Surprise!|Fiesta Total|Fiesta Total|
+VFwmKL5OL-Q|Lady Gaga|Bloody Mary|Born This Way|2011
+dsUXAEzaC3Q|Michael Jackson|Bad|Bad|1987
+qeMFqkcPYcg|Eurythmics|Sweet Dreams (Are Made of This)|Sweet Dreams (Are Made of This)|1983
+oh2LWWORoiM|Tove Lo|Habits (Stay High)|Queen of the Clouds|2014
+t3EgO8j_wS0|Turisti|Taikuri|ROADMAN|
+zJplC4-9Scs|Abor & Tynna|Baller|Bittersüß|2025
+YXHHDjiclxA|Justyna Steczkowska|GAJA|WITCH TAROHORO|2025
+J3oGYo_mekw|DARA|Bangaranga|Eurovision|2026
+FJTLKBOOE98|LAVINA|Kraj mene|Eurovision|2026
+9sfI4g6DWTU|ESSYLA|Dancing on the Ice|Eurovision|2026
+YaEG2aWJnZ8|Sia|Unstoppable|This Is Acting|2016
+yo5CILhgvT4|Gazan|67 (Six Seven)|67 (Six Seven)|`;
 var CHANNELS = [
   {name:'All Mixed',  videos:EIGHTIES+NINETIES+RAPS, colors:['#ff3d00','#e6ff00','#7a00ff']},
   {name:'Yo! Raps',   videos:RAPS,     colors:['#e01b1b','#ffd800','#0a8f3c']},
-  {name:'90s Hits',   videos:NINETIES, colors:['#ff2fa0','#b6ff00','#0047ff']},
-  {name:'80s Hits',   videos:EIGHTIES, colors:['#00b8c4','#ff4fc3','#ffe600']}
+  {name:'90s Hits',   videos:NINETIES, playlist:'PL7DA3D097D6FDBC02', colors:['#ff2fa0','#b6ff00','#0047ff']},
+  {name:'80s Hits',   videos:EIGHTIES, playlist:'PLd9auH4JIHvupoMgW5YfOjqtj6Lih0MKw', colors:['#00b8c4','#ff4fc3','#ffe600']},
+  {name:'Ellan suosikit', videos:ELLA, colors:['#ff5fb7','#fff04d','#00a6ff']}
 ];
 var IDENT_SECONDS = 4;
 /* ===== END OF EDIT AREA ===== */
@@ -205,7 +224,7 @@ function wall(){var c=$('wall').getContext('2d'),C=CHANNELS[chan].colors;c.fillS
   scribble(c,80,500,40,C[1],5);speckle(c,160,540,260)}
 
 var stage=$('stage'), player=null, ready=false, started=false, chan=0, queue=[], pos=-1,
-    fails=0, identTimer=0, waitTimer=0, loadingList=false, onIdent=false, live=false;
+    fails=0, identTimer=0, waitTimer=0, loadingList=false, listTimer=0, oldList='', onIdent=false, live=false;
 try{ chan = Math.min(CHANNELS.length-1, Math.max(0, parseInt(localStorage.getItem('rewind-ch'),10)||0)); }catch(e){}
 
 CHANNELS.forEach(function(c){
@@ -222,7 +241,7 @@ function paint(){
   var c=CHANNELS[chan].colors;
   ['--a','--b','--c'].forEach(function(k,i){stage.style.setProperty(k,c[i])});
   wall();$('list').innerHTML='';
-  CHANNELS.forEach(function(ch,i){var li=document.createElement('li');li.textContent=ch.name;if(i===chan)li.className='on';li.onclick=function(){tune(i)};$('list').appendChild(li)});
+  CHANNELS.forEach(function(ch,i){var li=document.createElement('li');li.textContent=ch.name;if(i===chan){li.className='on';if(ch.name.length>11)li.style.fontSize=Math.floor(297/ch.name.length)+'px'}li.onclick=function(){tune(i)};$('list').appendChild(li)});
 }
 function ident(title,sub){
   onIdent=true;live=false;
@@ -238,11 +257,12 @@ function tune(i){
   try{localStorage.setItem('rewind-ch',chan)}catch(e){}
   paint();
   if(!started) return;
-  fails=0;pos=-1;loadingList=false;
+  fails=0;pos=-1;loadingList=false;clearTimeout(listTimer);clearTimeout(waitTimer);
   var c=CHANNELS[chan];
   if(c.playlist && !c.loaded){
     message(c.name,'Loading playlist');
-    player.stopVideo();loadingList=true;
+    player.stopVideo();oldList=(player.getPlaylist()||[]).join();loadingList=true;
+    listTimer=setTimeout(function(){useList([])},12000);
     player.cuePlaylist({listType:'playlist',list:c.playlist});
     return;
   }
@@ -276,26 +296,42 @@ function start(){
   if(!ready){$('sub').textContent='Connecting to YouTube, try again in a moment';return}
   started=true;$('led').className='on';tune(chan);
 }
+/* Playlist arrived (or failed: ids is empty and the channel's own videos are used) */
+function useList(ids){
+  var c=CHANNELS[chan];
+  clearTimeout(listTimer);loadingList=false;
+  if(ids.length){
+    var known={};CHANNELS.forEach(function(ch){ch.items.forEach(function(v){if(v.artist)known[v.id]=v})});
+    c.items=ids.map(function(id){return known[id]||{id:id,artist:'',song:'',album:'',year:''}});
+    c.loaded=true;
+  }
+  queue=shuffle(c.items);pos=-1;go(1);
+}
+/* 'Artist - Song (Official Video) [4K]' -> artist and song */
+function creditFromTitle(d){
+  var t=(d.title||'').replace(/\s*[(\[][^)\]]*(official|video|remaster|audio|4k|hd|upgrade|lyric)[^)\]]*[)\]]/gi,'').trim(), m=t.match(/^(.+?)\s+[-\u2013\u2014]\s+(.+)$/);
+  if(m) credit(m[1],'\u201C'+m[2].trim()+'\u201D','');
+  else credit((d.author||'').replace(/VEVO$| - Topic$/,''),t?'\u201C'+t+'\u201D':'','');
+}
 function onState(e){
-  if(loadingList && e.data===5){
-    var ids=player.getPlaylist()||[], c=CHANNELS[chan];
-    loadingList=false;c.loaded=true;
-    var have={};c.items.forEach(function(v){have[v.id]=1});
-    ids.forEach(function(id){if(!have[id])c.items.push({id:id,artist:'',song:'',album:'',year:''})});
-    queue=shuffle(c.items);pos=-1;go(1);return;
+  if(loadingList){
+    /* stopping the previous video also reports "cued": wait until the new list is really there */
+    var ids=player.getPlaylist()||[];
+    if(e.data===5&&ids.length&&ids.join()!==oldList) useList(ids);
+    return;
   }
   if(!live) return;
   $('keys').children[1].textContent=e.data===2?'Play':'Pause';
   if(e.data===1){
     fails=0;clearTimeout(waitTimer);
     var v=queue[pos];
-    if(!v.artist){var d=player.getVideoData();credit(d.author,d.title,'')}
+    if(!v.artist)creditFromTitle(player.getVideoData())
     else credit(v.artist,'\u201C'+v.song+'\u201D',[v.album,v.year].filter(Boolean).join(', '));
   }
   if(e.data===0) go(1);
 }
 function onError(e){
-  if(loadingList){loadingList=false;CHANNELS[chan].loaded=true;queue=shuffle(CHANNELS[chan].items);pos=-1;go(1);return}
+  if(loadingList){useList([]);return}
   if(!live) return;
   if(e.data===153){message('No signal','YouTube needs this page opened from a web address (error 153)');return}
   if(++fails>=Math.min(8,queue.length)){message('No signal','YouTube refused several videos in a row (error '+e.data+'). Press OK to retry');fails=0;started=false;$('led').className='';return}

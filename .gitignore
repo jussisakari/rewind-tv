@@ -1,2 +1,7 @@
 # Local Netlify folder
 .netlify
+
+# Tizen build output and local editor files
+tizen-app/.tizen-rds/
+tizen-app/.vscode/
+tizen-app/Debug/
